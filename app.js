@@ -1,24 +1,76 @@
 'use strict'
-const $=s=>document.querySelector(s), modal=$('dialog'), view=$('#view'), list=$('#list'), scene=$('#scene'), words=$('#words'), next=$('#next'), start=$('#start'), music=$('#music'), full=$('#full'), reader=$('#reader'), cover=$('#cover')
+const $=s=>document.querySelector(s), modal=$('dialog'), view=$('#view'), list=$('#list'), words=$('#words'), next=$('#next'), start=$('#start'), music=$('#music'), full=$('#full'), reader=$('#reader'), cover=$('#cover')
 let pos=0,idx=0,timer,playing=false,reading=false,ctx
-const src=id=>(id[0]<='j'?'set1/':'set2/')+id+'.webp',chapters=book.map((p,i)=>p[3]?i:-1).filter(i=>i>=0),pics=[],seen=new Set()
+const src=id=>(id[0]<='j'?'set1/':'set2/')+id+'.webp'+(id[0]>'j'?'?v=rain2':''),chapters=book.map((p,i)=>p[3]?i:-1).filter(i=>i>=0),pics=[],seen=new Set()
 book.forEach(([t,id,c],i)=>{if(!seen.has(id)&&!id.startsWith('o')){pics.push(i);seen.add(id)}})
 try{let n=Number(localStorage.getItem('rainPage'));if(book[n])pos=n}catch{}
 for(let i=0;i<(matchMedia("(max-width:800px)").matches?10:40);i++){let b=document.createElement('i');b.style.cssText='top:'+Math.random()*110+'%;left:'+Math.random()*95+'%;animation-delay:-'+Math.random()*13+'s';$('#dust').append(b)}
+let scene=$('#scene'), pendingId='', warm=null, serial=0
+const retry=document.createElement('button')
+retry.id='retryScene'
+retry.textContent='图片加载失败，点此重试'
+retry.hidden=true
+reader.append(retry)
+retry.onclick=()=>go(pos)
+function showScene(id,alt){
+ if(pendingId===id)return
+ const turn=++serial
+ retry.hidden=true
+ pendingId=''
+ if(scene.dataset.id===id)return
+ pendingId=id
+ function load(attempt){
+  const img=new Image()
+  img.alt=alt
+  img.fetchPriority='high'
+  img.onerror=()=>{
+   if(turn!==serial)return
+   if(!attempt){
+    setTimeout(()=>{if(turn===serial)load(1)},450)
+   }else{
+    pendingId=''
+    retry.hidden=false
+   }
+  }
+  img.onload=async()=>{
+   try{if(img.decode)await img.decode()}catch{}
+   if(turn!==serial)return
+   if(!img.naturalWidth){img.onerror();return}
+   img.id='scene'
+   img.dataset.id=id
+   scene.replaceWith(img)
+   scene=img
+   $('#back').style.backgroundImage='url("'+img.src+'")'
+   pendingId=''
+  }
+  const url=src(id)
+  img.src=url+(attempt?(url.includes('?')?'&':'?')+'retry=1':'')
+ }
+ load(0)
+}
+function warmNext(n,id){
+ if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return
+ let i=n+1
+ while(i<book.length&&book[i][1]===id)i++
+ if(i===book.length||warm?.dataset.id===book[i][1])return
+ warm=new Image()
+ warm.dataset.id=book[i][1]
+ warm.fetchPriority='low'
+ warm.src=src(book[i][1])
+}
 function home(){stop();reading=false;document.body.classList.remove('clean');reader.hidden=$('#nav').hidden=true;cover.hidden=$('#logo').hidden=false;start.firstElementChild.textContent=pos?'继续阅读':'开始阅读';start.title=names[book[pos][2]]}
 function go(n){
  if(n<0)return
  if(n>=book.length){stop();pos=0;try{localStorage.removeItem('rainPage')}catch{}home();return}
  if(modal.open)modal.close()
  reading=true;reader.hidden=$('#nav').hidden=false;cover.hidden=$('#logo').hidden=true
- let [t,id,c,label]=book[n],changed=scene.getAttribute('src')!==src(id);pos=n
- if(changed){scene.src=src(id);$('#back').style.backgroundImage='url('+src(id)+')';if(!matchMedia('(prefers-reduced-motion:reduce)').matches)scene.animate([{opacity:.28},{opacity:1}],{duration:400})}
- scene.alt=labels[id]||names[c]
- let upcoming=book.slice(n+1,n+25).find(p=>p[1]!==id);if(changed&&upcoming&&!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){let pre=new Image();pre.fetchPriority='low';pre.src=src(upcoming[1])}
+ let [t,id,c,label]=book[n];pos=n
+ showScene(id,labels[id]||names[c])
+ warmNext(n,id)
  $('#chapter').textContent=names[c]+' ⌄'
  const first=chapters[c],total=(chapters[c+1]||book.length)-first
  $('#speaker').textContent=label?'第 '+String(c+1).padStart(2,'0')+' 章  ·  '+names[c].split('　')[1]:(book[n][4]||'旁白')
- words.textContent=t;words.scrollTop=0;words.animate([{opacity:.3},{opacity:1}],170)
+ words.textContent=t;words.scrollTop=0
  $('#progress').textContent=(pos-first+1)+' / '+total
  $('#track').style.width=(pos-first+1)*100/total+'%'
  $('#prev').disabled=!pos

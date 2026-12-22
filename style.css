@@ -47,3 +47,11 @@ article{bottom:calc(10px + env(safe-area-inset-bottom));width:90%}
 article{bottom:max(1vh,env(safe-area-inset-bottom));width:83%}header{padding:4px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
 #words{max-height:26dvh;overflow-y:auto;font-size:15px;min-height:2.8em}#intro{left:26%}#start{margin-top:4vh}
 }
+
+/* Avoid browser tap overlays on the full-screen reading surface. */
+#reader,#reader *,button,a{-webkit-tap-highlight-color:transparent}
+#reader{-webkit-user-select:none;user-select:none}
+#scene:not([src]){visibility:hidden}
+#back{background-image:url(small.webp)}
+#retryScene{position:absolute;top:30%;left:50%;transform:translateX(-50%);background:#10192be6;border:1px solid #ecd4a7;border-radius:12px;white-space:nowrap;z-index:4}
+#retryScene[hidden]{display:none}
